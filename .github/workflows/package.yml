@@ -1,0 +1,57 @@
+name: Package
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check shell and tests
+        run: |
+          sh -n svc/logger.sh
+          python3 tests/test_logger.py
+
+  package:
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.zip.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build hmg.logger.zip
+        id: zip
+        run: |
+          zip -r hmg.logger.zip NEMESIS.data svc/logger.sh README.md
+          echo "name=hmg.logger.zip" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hmg.logger-zip
+          path: hmg.logger.zip
+
+  release:
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: hmg.logger-zip
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" hmg.logger.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "HMG Logger $GITHUB_REF_NAME" \
+            --generate-notes
