@@ -59,11 +59,11 @@ def main():
     d.text((x, y), "logger", font=title_font, fill=ORANGE)
 
     # Subtitle.
-    sub_font = font("segoeui.ttf", 30)
+    sub_font = font("segoeui.ttf", 28)
     lines = (
-        "A USB stick that records every head-unit log",
-        "while you drive. No install, no laptop,",
-        "no internal storage.",
+        "A NEMESIS USB stick that continually appends",
+        "every head-unit log while you drive. Multi-GB",
+        "files are intentional. No install, no internal writes.",
     )
     y = 262
     for line in lines:
@@ -73,7 +73,7 @@ def main():
     # Feature pills.
     pill_font = font("segoeuib.ttf", 21)
     px = 72
-    for label in ("No install", "No laptop", "All logs on stick"):
+    for label in ("No install", "No rotation", "Multi-GB files"):
         px = rounded_pill(d, px, 404, label, pill_font) + 14
 
     # Repo URL.
@@ -103,19 +103,18 @@ def main():
         "output   : NEMESIS-logs-20261219-213000/",
         "",
         "-- recording --",
-        "main.log     full main logcat",
-        "system.log   full system logcat",
-        "radio.log    full radio logcat",
-        "events.log   full event buffer",
+        "main.log     append-only main log",
+        "system.log   append-only system",
+        "radio.log    append-only radio",
+        "events.log   append-only events",
         "kernel.log   dmesg every 30 seconds",
         "",
-        "-- safety --",
+        "-- by design --",
+        "rotate   : never, files grow",
+        "FAT32    : 4 GiB per file limit",
         "install  : none",
         "internal : no writes",
         "sync     : every 2 seconds",
-        "",
-        "-- CarPlay --",
-        "port     : untouched",
     ]
     term_font = font("consolab.ttf", 19)
     ty_text = ty + 84

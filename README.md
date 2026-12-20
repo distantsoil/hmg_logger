@@ -1,5 +1,7 @@
 # hmg_logger
 
+![HMG Logger social preview](social-preview.png)
+
 [![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/distantsoil)
 
 HMG_Logger is made for the [NEMESIS](https://github.com/xwtk/hmg_nemesis/) project and is a
@@ -110,9 +112,19 @@ Everything lands in `NEMESIS-logs-YYYYmmdd-HHMMSS/` on the stick:
 The logger starts the four logcat streams immediately and keeps them running for the whole session.
 Nothing is rotated, compressed or deleted, so nothing is missed because of a retention limit.
 
-Keep an eye on stick capacity. A full stick stops the newer writes, and a FAT32 stick cannot hold a
-single file over 4 GiB. The logger records any logcat that exits in `09-errors.log`; use a large
-stick (and exFAT if your unit supports it) for long trips.
+### Append-only by design
+
+HMG_Logger does **not** rotate, truncate, compress or delete logs during a session. Each file is
+opened once and appended to for the whole plug-in, so it can grow to multiple gigabytes. That is
+intentional: nothing is lost to a retention policy or a size cap.
+
+The only limits are the stick's free space and **FAT32's 4 GiB per-file cap**. On a long session a
+stream that reaches 4 GiB will exit; the script records that in `09-errors.log` while the other
+streams continue. For long trips use a large stick and exFAT if your unit supports it, or plan to
+unplug and copy the logs before a single file reaches 4 GiB.
+
+Keep an eye on stick capacity. A full stick stops the newer writes, and the logger records any
+logcat that exits in `09-errors.log`.
 
 ## Please read this part
 
