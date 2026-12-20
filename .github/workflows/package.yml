@@ -31,6 +31,8 @@ jobs:
         id: zip
         run: |
           zip -r hmg.logger.zip NEMESIS.data svc/logger.sh README.md
+          unzip -Z1 hmg.logger.zip | grep -qx NEMESIS.data
+          unzip -Z1 hmg.logger.zip | grep -qx svc/logger.sh
           echo "name=hmg.logger.zip" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
@@ -44,6 +46,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: hmg.logger-zip
@@ -51,7 +54,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" hmg.logger.zip \
+          gh release create "$GITHUB_REF_NAME" hmg.logger.zip install/NEMESIS.data \
             --repo "$GITHUB_REPOSITORY" \
             --title "HMG Logger $GITHUB_REF_NAME" \
             --generate-notes
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets
