@@ -1,9 +1,9 @@
 #!/system/bin/sh
 # HMG Logger USB stick.
 #
-# Starts when NEMESIS runs this script from the stick. Captures the head unit's logs
-# continuously and writes them ONLY to this stick. Nothing is installed and nothing is
-# written to internal storage. Runs until the stick is unplugged.
+# Starts when NEMESIS runs this script from the stick. Captures all logcat buffers and the
+# kernel log continuously, and writes them ONLY to this stick. Nothing is installed and
+# nothing is written to internal storage. Runs until the stick is unplugged.
 #
 # Everything is inside one { ... } group so mksh reads the whole script before it starts
 # writing: on unplug the file being executed is gone, so late lines must not be read then.
@@ -74,7 +74,8 @@
         echo "  system.log  full system logcat buffer"
         echo "  radio.log   full radio logcat buffer"
         echo "  events.log  full Android event buffer"
-        echo "  kernel.log  kernel dmesg every 30 seconds"
+        echo "  crash.log   full crash logcat buffer"
+        echo "  kernel.log  boot dmesg snapshot, then continuous /dev/kmsg stream"
         echo
         echo "The stick is flushed every 2 seconds. There is no safe eject on this head unit:"
         echo "unplugging can lose the last couple of seconds and the newest file tail."
@@ -86,16 +87,22 @@
     system_pid=""
     radio_pid=""
     events_pid=""
+    crash_pid=""
+    kmsg_pid=""
 
     stop_children() {
         [ -n "$main_pid" ] && kill "$main_pid" 2>/dev/null
         [ -n "$system_pid" ] && kill "$system_pid" 2>/dev/null
         [ -n "$radio_pid" ] && kill "$radio_pid" 2>/dev/null
         [ -n "$events_pid" ] && kill "$events_pid" 2>/dev/null
+        [ -n "$crash_pid" ] && kill "$crash_pid" 2>/dev/null
+        [ -n "$kmsg_pid" ] && kill "$kmsg_pid" 2>/dev/null
         main_pid=""
         system_pid=""
         radio_pid=""
         events_pid=""
+        crash_pid=""
+        kmsg_pid=""
     }
 
     trap 'stop_children; exit 0' TERM INT
@@ -108,17 +115,37 @@
     radio_pid=$!
     logcat -b events -v time >> "$D/events.log" 2>>"$D/09-errors.log" &
     events_pid=$!
+    logcat -b crash -v threadtime >> "$D/crash.log" 2>>"$D/09-errors.log" &
+    crash_pid=$!
+
+    KMSG_DEV=${HMG_KMSG:-/dev/kmsg}
+    echo "=== kernel $(date) ===" >> "$D/kernel.log"
+    dmesg >> "$D/kernel.log" 2>>"$D/09-errors.log"
+    if [ -r "$KMSG_DEV" ]; then
+        echo "=== kernel stream $(date) ===" >> "$D/kernel.log"
+        cat "$KMSG_DEV" >> "$D/kernel.log" 2>>"$D/09-errors.log" &
+        kmsg_pid=$!
+    else
+        echo "logger: $KMSG_DEV not readable; kernel dmesg every 30 seconds" >> "$D/09-errors.log"
+    fi
 
     sync
-    kernel_ticks=0
+    kernel_ticks=15
     while stick_present; do
         sync
-        if [ "$kernel_ticks" -eq 0 ]; then
-            echo "=== kernel $(date) ===" >> "$D/kernel.log"
-            dmesg >> "$D/kernel.log" 2>>"$D/09-errors.log"
-            kernel_ticks=15
+        if [ -n "$kmsg_pid" ] && ! kill -0 "$kmsg_pid" 2>/dev/null; then
+            echo "logger: kernel stream exited $(date)" >> "$D/09-errors.log"
+            kmsg_pid=""
+            kernel_ticks=0
         fi
-        kernel_ticks=$((kernel_ticks - 1))
+        if [ -z "$kmsg_pid" ]; then
+            if [ "$kernel_ticks" -eq 0 ]; then
+                echo "=== kernel $(date) ===" >> "$D/kernel.log"
+                dmesg >> "$D/kernel.log" 2>>"$D/09-errors.log"
+                kernel_ticks=15
+            fi
+            kernel_ticks=$((kernel_ticks - 1))
+        fi
         if [ -n "$main_pid" ] && ! kill -0 "$main_pid" 2>/dev/null; then
             echo "logger: main logcat exited $(date)" >> "$D/09-errors.log"
             main_pid=""
@@ -134,6 +161,10 @@
         if [ -n "$events_pid" ] && ! kill -0 "$events_pid" 2>/dev/null; then
             echo "logger: events logcat exited $(date)" >> "$D/09-errors.log"
             events_pid=""
+        fi
+        if [ -n "$crash_pid" ] && ! kill -0 "$crash_pid" 2>/dev/null; then
+            echo "logger: crash logcat exited $(date)" >> "$D/09-errors.log"
+            crash_pid=""
         fi
         sleep 2
     done

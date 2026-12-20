@@ -31,10 +31,12 @@ class LoggerTest(unittest.TestCase):
             stubs.mkdir()
             shutil.copyfile(SCRIPT, stick / "NEMESIS.sh")
             (stick / "NEMESIS.data").write_bytes(b"[nemesis]\nversion=1.0\ntype=execute\npath=NEMESIS.sh\n")
+            (stick / "kmsg").write_text("")
 
             commands = {
                 "logcat": 'echo "LOGCAT $*"\n',
                 "dmesg": 'echo "DMESG"\n',
+                "cat": 'echo "KMSG $*"\nwhile :; do sleep 1; done\n',
                 "sync": "exit 0\n",
             }
             for name, body in commands.items():
@@ -44,6 +46,7 @@ class LoggerTest(unittest.TestCase):
 
             env = os.environ.copy()
             env["PATH"] = os.pathsep.join([stubs.as_posix(), "/usr/bin", "/bin", env.get("PATH", os.defpath)])
+            env["HMG_KMSG"] = "kmsg"
             process = subprocess.Popen(
                 ["sh", "NEMESIS.sh"],
                 cwd=stick,
@@ -57,11 +60,15 @@ class LoggerTest(unittest.TestCase):
                 started = []
                 while time.time() < deadline:
                     started = list(stick.glob("NEMESIS-logs-*"))
-                    if started and (started[0] / "kernel.log").is_file():
-                        break
+                    if started:
+                        kernel = started[0] / "kernel.log"
+                        main = started[0] / "main.log"
+                        if (kernel.is_file() and "KMSG" in kernel.read_text()
+                                and main.is_file() and "LOGCAT -b main" in main.read_text()):
+                            break
                     time.sleep(0.2)
                 else:
-                    self.fail("logger did not start writing to the stick")
+                    self.fail("logger did not start writing logs to the stick")
                 (stick / "NEMESIS.data").unlink()
                 stdout, stderr = process.communicate(timeout=20)
             except subprocess.TimeoutExpired:
@@ -73,14 +80,17 @@ class LoggerTest(unittest.TestCase):
             logs = list(stick.glob("NEMESIS-logs-*"))
             self.assertEqual(len(logs), 1)
             capture = logs[0]
-            for name in ("main.log", "system.log", "radio.log", "events.log", "kernel.log",
-                         "00-started.txt", "00-README.txt"):
+            for name in ("main.log", "system.log", "radio.log", "events.log", "crash.log",
+                         "kernel.log", "00-started.txt", "00-README.txt", "09-errors.log"):
                 self.assertTrue((capture / name).is_file(), f"missing {name}")
             self.assertIn("LOGCAT -b main -v threadtime", (capture / "main.log").read_text())
             self.assertIn("LOGCAT -b system -v threadtime", (capture / "system.log").read_text())
             self.assertIn("LOGCAT -b radio -v threadtime", (capture / "radio.log").read_text())
             self.assertIn("LOGCAT -b events -v time", (capture / "events.log").read_text())
-            self.assertIn("DMESG", (capture / "kernel.log").read_text())
+            self.assertIn("LOGCAT -b crash -v threadtime", (capture / "crash.log").read_text())
+            kernel = (capture / "kernel.log").read_text()
+            self.assertIn("DMESG", kernel)
+            self.assertIn("KMSG kmsg", kernel)
 
 
 if __name__ == "__main__":
