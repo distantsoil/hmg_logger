@@ -17,45 +17,28 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check shell and tests
         run: |
-          sh -n svc/logger.sh
+          sh -n NEMESIS.sh
           python3 tests/test_logger.py
 
-  package:
-    needs: test
-    runs-on: ubuntu-latest
-    outputs:
-      name: ${{ steps.zip.outputs.name }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build hmg.logger.zip
-        id: zip
-        run: |
-          zip -r hmg.logger.zip NEMESIS.data svc/logger.sh README.md
-          unzip -Z1 hmg.logger.zip | grep -qx NEMESIS.data
-          unzip -Z1 hmg.logger.zip | grep -qx svc/logger.sh
-          echo "name=hmg.logger.zip" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: hmg.logger-zip
-          path: hmg.logger.zip
-
   release:
-    needs: package
+    needs: test
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: hmg.logger-zip
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" hmg.logger.zip install/NEMESIS.data \
+          gh release create "$GITHUB_REF_NAME" NEMESIS.sh NEMESIS.data NEMESIS.emergency \
             --repo "$GITHUB_REPOSITORY" \
             --title "HMG Logger $GITHUB_REF_NAME" \
             --generate-notes
+          mkdir downloaded
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern 'NEMESIS.*' --dir downloaded
+          cmp NEMESIS.sh downloaded/NEMESIS.sh
+          cmp NEMESIS.data downloaded/NEMESIS.data
+          cmp NEMESIS.emergency downloaded/NEMESIS.emergency
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets

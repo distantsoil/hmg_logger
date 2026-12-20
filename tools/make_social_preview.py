@@ -61,9 +61,9 @@ def main():
     # Subtitle.
     sub_font = font("segoeui.ttf", 30)
     lines = (
-        "A NEMESIS data recorder that captures",
-        "every head-unit log while you drive.",
-        "No USB port lost, no laptop, no missed data.",
+        "A USB stick that records every head-unit log",
+        "while you drive. No install, no laptop,",
+        "no internal storage.",
     )
     y = 262
     for line in lines:
@@ -73,7 +73,7 @@ def main():
     # Feature pills.
     pill_font = font("segoeuib.ttf", 21)
     px = 72
-    for label in ("No USB port", "No laptop", "Always recording"):
+    for label in ("No install", "No laptop", "All logs on stick"):
         px = rounded_pill(d, px, 404, label, pill_font) + 14
 
     # Repo URL.
@@ -99,20 +99,20 @@ def main():
         "HMG Logger",
         "==========",
         "mode     : continuous",
-        "service  : hmg.logger/logger",
-        "output   : /data/nemesis/logs/hmg.logger",
+        "run      : NEMESIS USB script",
+        "output   : NEMESIS-logs-20261219-213000/",
         "",
         "-- recording --",
-        "main     : main-000001-20261219-213000.log",
-        "system   : system-000001-20261219-213000.log",
-        "radio    : radio-000001-20261219-213000.log",
-        "events   : events-000001-20261219-213000.log",
-        "kernel   : kernel-000001-20261219-213000.log",
+        "main.log     full main logcat",
+        "system.log   full system logcat",
+        "radio.log    full radio logcat",
+        "events.log   full event buffer",
+        "kernel.log   dmesg every 30 seconds",
         "",
-        "-- rotation --",
-        "segment  : 5 minutes",
-        "keep     : 72 per buffer",
-        "storage  : internal (no USB needed)",
+        "-- safety --",
+        "install  : none",
+        "internal : no writes",
+        "sync     : every 2 seconds",
         "",
         "-- CarPlay --",
         "port     : untouched",
