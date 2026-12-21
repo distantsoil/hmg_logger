@@ -22,15 +22,22 @@
 
     # Find the block device backing this mount once. When the stick is pulled, that
     # device node disappears even if cached FAT dentries still answer for a moment.
+    # /proc/mounts also has FUSE/tmpfs entries under /storage/usbN and /mnt/runtime/*/usbN;
+    # only /dev/block/* is the real vold block device.
+    MOUNTS=${HMG_MOUNTS:-/proc/mounts}
     USB_BLOCK=""
-    if [ -r /proc/mounts ]; then
+    if [ -r "$MOUNTS" ]; then
         while read dev mnt rest; do
+            case "$dev" in
+                /dev/block/*) ;;
+                *) continue ;;
+            esac
             case "$mnt" in
                 "$OUT"|"$OUT/"|*/usb[0-9]*|*/media_rw/usb*)
                     USB_BLOCK=$dev
                     ;;
             esac
-        done < /proc/mounts
+        done < "$MOUNTS"
     fi
 
     stick_present() {

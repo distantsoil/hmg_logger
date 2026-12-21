@@ -32,6 +32,11 @@ class LoggerTest(unittest.TestCase):
             shutil.copyfile(SCRIPT, stick / "NEMESIS.sh")
             (stick / "NEMESIS.data").write_bytes(b"[nemesis]\nversion=1.0\ntype=execute\npath=NEMESIS.sh\n")
             (stick / "kmsg").write_text("")
+            mounts = base / "mounts"
+            mounts.write_text(
+                "/dev/fuse /mnt/runtime/default/usb0 fuse rw 0 0\n"
+                "/dev/fuse /storage/usb0 fuse rw 0 0\n"
+            )
 
             commands = {
                 "logcat": 'echo "LOGCAT $*"\n',
@@ -47,6 +52,7 @@ class LoggerTest(unittest.TestCase):
             env = os.environ.copy()
             env["PATH"] = os.pathsep.join([stubs.as_posix(), "/usr/bin", "/bin", env.get("PATH", os.defpath)])
             env["HMG_KMSG"] = "kmsg"
+            env["HMG_MOUNTS"] = mounts.as_posix()
             process = subprocess.Popen(
                 ["sh", "NEMESIS.sh"],
                 cwd=stick,
@@ -69,6 +75,8 @@ class LoggerTest(unittest.TestCase):
                     time.sleep(0.2)
                 else:
                     self.fail("logger did not start writing logs to the stick")
+                time.sleep(2.5)
+                self.assertIsNone(process.poll(), "logger stopped while the stick was still plugged in")
                 (stick / "NEMESIS.data").unlink()
                 stdout, stderr = process.communicate(timeout=20)
             except subprocess.TimeoutExpired:
